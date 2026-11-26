@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0A0821">
+<title>Адмін-панель</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-admin="1">
+<div class="wrap" style="padding-top:40px;padding-bottom:90px">
+<div id="login" class="panel" style="max-width:420px;margin:12vh auto"><h2 style="font-size:1.5rem;margin-bottom:18px">Вхід в адмін-панель</h2>
+<div class="f"><label for="pw">Пароль</label><input id="pw" type="password" autocomplete="current-password"><div class="err">Невірний пароль або немає зв’язку з сервером</div></div><button class="btn" id="go" style="margin-top:14px;width:100%">Увійти</button></div>
+<div id="app" style="display:none">
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px"><h1 style="font-size:1.8rem">Адмін-панель</h1><div style="display:flex;gap:10px"><a class="btn ghost sm" href="index.html">На сайт</a><button class="btn sm" id="out">Вийти</button></div></div>
+<div class="tabs" id="tabs"><button data-t="leads" class="on">Заявки</button><button data-t="plans">Ціни</button><button data-t="works">Роботи</button><button data-t="calc">Калькулятор</button><button data-t="contacts">Контакти</button><button data-t="publish">Публікація</button></div>
+<div id="view"></div></div></div>
+<script src="assets/settings.js"></script>
+<script src="assets/app.js"></script>
+<script>
+const $=s=>document.querySelector(s),V=$('#view');let tab='leads';
+const authed=()=>sessionStorage.getItem('wc_auth')==='1';
+const clone=o=>JSON.parse(JSON.stringify(o));
+const num=v=>parseFloat(String(v).replace(',','.'))||0;
+const fl=(l,k,v,t='text',ph='')=>`<label class="fl">${l}<input data-k="${k}" type="${t}" ${t==='number'?'step="any"':''} value="${esc(v)}" placeholder="${esc(ph)}"></label>`;
+const done=()=>{const m=$('#ms');if(m){m.textContent='Збережено ✓ (див. вкладку «Публікація»)'}};
+function show(){$('#login').style.display=authed()?'none':'block';$('#app').style.display=authed()?'block':'none';if(authed())draw()}
+$('#go').onclick=login;$('#pw').onkeydown=e=>{if(e.key==='Enter')login()};
+async function login(){const pw=$('#pw').value;let ok=false;
+ if(CONFIG.LEADS_API){try{ok=(await fetch(CONFIG.LEADS_API.replace(/\/$/,'')+'/leads',{headers:{Authorization:'Bearer '+pw}})).ok}catch(e){}}
+ else ok=pw===CONFIG.ADMIN_PASSWORD;
+ if(ok){sessionStorage.setItem('wc_auth','1');sessionStorage.setItem('wc_tok',pw);show()}else $('#pw').closest('.f').classList.add('bad')}
+$('#out').onclick=()=>{sessionStorage.removeItem('wc_auth');show()};
+$('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.t;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));draw()};
+function draw(){V.onclick=null;({leads,plans,works,calc,contacts,publish})[tab]()}
+
+async function leads(){
+ const API=CONFIG.LEADS_API?CONFIG.LEADS_API.replace(/\/$/,''):'',hd={Authorization:'Bearer '+sessionStorage.getItem('wc_tok')};
+ V.innerHTML='<p>Завантаження…</p>';let l=[],err='';
+ if(API){try{const r=await fetch(API+'/leads',{headers:hd});if(!r.ok)throw 0;l=await r.json()}catch(e){err='Не вдалося завантажити заявки з сервера.'}}else l=S.get('wc_leads',[]);
+ if(tab!=='leads')return;
+ const cb=c=>c?`<div class="note" style="margin:8px 0 0"><b>З калькулятора:</b><br>Тип: ${esc(c.type)}, сторінок: ${esc(c.pages)}<br>Функції: ${esc((c.extras||[]).join(', ')||'не обрано')}<br>Терміни: ${esc(c.speed)}<br>Сума: <b>${esc(Math.round(c.total).toLocaleString('uk-UA'))} грн</b>, бюджет клієнта: ${esc(Math.round(c.budget).toLocaleString('uk-UA'))} грн</div>`:'';
+ V.innerHTML=(API?'':'<div class="note">Сервер заявок не підключений (LEADS_API порожній), тому тут лише заявки з цього браузера. Інструкція: папка worker/README.md.</div>')+(err?`<div class="note">${err}</div>`:'')+'<button class="btn ghost sm" id="rf" style="margin-bottom:14px">Оновити</button>'+(l.length?`<div class="ad">${l.map(x=>`<div class="lead-i"><b>${esc(x.name)}</b><span><a href="tel:${esc(x.phone)}">${esc(x.phone)}</a> · <a href="mailto:${esc(x.email)}">${esc(x.email)}</a></span><p>${esc(x.msg)}</p>${cb(x.calc)}<small>${esc(x.source||'')} · ${esc(x.date)}</small><div><button class="btn sm del" data-d="${esc(x.id)}">Видалити</button></div></div>`).join('')}</div>`:'<p>Заявок поки немає.</p>');
+ $('#rf').onclick=leads;
+ V.onclick=async e=>{const id=e.target.dataset.d;if(!id)return;
+  if(API){try{await fetch(API+'/lead?id='+encodeURIComponent(id),{method:'DELETE',headers:hd})}catch(x){}}else S.set('wc_leads',l.filter(x=>String(x.id)!==id));
+  leads()}}
+
+function plans(){const p=clone(data('plans',DEF_PLANS));
+ V.innerHTML=p.map((x,i)=>`<div class="ed" data-i="${i}"><div class="erow">${fl('Назва','name',x.name)}${fl('Ціна','price',x.price)}</div>${fl('Опис','desc',x.desc)}<label class="fl">Що входить (кожен пункт з нового рядка)<textarea data-k="inc">${esc(x.inc.join('\n'))}</textarea></label><label class="fl">Що не входить<textarea data-k="exc">${esc(x.exc.join('\n'))}</textarea></label></div>`).join('')+'<button class="btn" id="sv">Зберегти ціни</button> <button class="btn ghost" id="rs">Скинути</button> <span id="ms"></span>';
+ $('#sv').onclick=()=>{S.set('wc_plans',[...V.querySelectorAll('.ed')].map((b,i)=>{const g=k=>b.querySelector(`[data-k=${k}]`).value,ls=k=>g(k).split('\n').map(s=>s.trim()).filter(Boolean);return{name:g('name'),price:g('price'),desc:g('desc'),inc:ls('inc'),exc:ls('exc'),hot:p[i].hot}}));done()};
+ $('#rs').onclick=()=>{localStorage.removeItem('wc_plans');plans()}}
+
+function works(){
+ const rd=()=>[...V.querySelectorAll('.ed')].map(b=>{const g=k=>b.querySelector(`[data-k=${k}]`).value;return{title:g('title'),tag:g('tag'),desc:g('desc'),url:g('url'),img:g('img')}});
+ const w=clone(data('works',DEF_WORKS));
+ V.innerHTML=`<div class="note">Додайте <b>посилання на сайт</b>, який ви зробили. Картка роботи стане клікабельною і відкриє цей сайт у новій вкладці.</div>`+w.map((x,i)=>`<div class="ed"><div class="erow">${fl('Назва','title',x.title)}${fl('Тип (Лендінг, Магазин…)','tag',x.tag)}</div><label class="fl">Опис<textarea data-k="desc">${esc(x.desc)}</textarea></label>${fl('Посилання на готовий сайт','url',x.url||'','text','https://site-klienta.com')}${fl('Картинка (посилання, необов’язково)','img',x.img||'','text','https://...')}<div><button class="btn sm del" data-d="${i}">Видалити</button></div></div>`).join('')+'<button class="btn ghost" id="ad">+ Додати роботу</button> <button class="btn" id="sv">Зберегти</button> <span id="ms"></span>';
+ $('#sv').onclick=()=>{S.set('wc_works',rd());done()};
+ $('#ad').onclick=()=>{S.set('wc_works',[...rd(),{title:'Нова робота',tag:'Сайт-візитка',desc:'',url:'',img:''}]);works()};
+ V.onclick=e=>{const d=e.target.dataset.d;if(d!==undefined){const a=rd();a.splice(+d,1);S.set('wc_works',a);works()}}}
+
+function calc(){
+ let c=clone(data('calc',DEF_CALC));
+ const rd=()=>{const g=(s,f)=>[...V.querySelectorAll(`[data-g=${s}]`)].map(b=>f(k=>b.querySelector(`[data-k=${k}]`).value,b));
+  return{page:num($('#cpage').value),
+   types:g('types',(v,b)=>({id:b.dataset.id,n:v('n'),b:num(v('b')),p:Math.max(1,Math.round(num(v('p')))),d:v('d')})),
+   extras:g('extras',(v,b)=>({id:b.dataset.id,n:v('n'),p:num(v('p')),d:v('d')})),
+   speed:g('speed',(v,b)=>({id:b.dataset.id,n:v('n'),d:v('d'),k:Math.max(1,num(v('k'))||1)}))}};
+ const del='<div><button class="btn sm del" data-del="%">Видалити</button></div>';
+ V.innerHTML=`<div class="note">Ці налаштування керують сторінкою «Калькулятор». Порядок додаткових функцій — це пріоритет для кнопки «Підібрати під бюджет».</div>
+ <div class="ed"><div class="erow"><label class="fl">Ціна додаткової сторінки, грн<input id="cpage" type="number" value="${c.page}"></label></div></div>
+ <h3 class="ad-h">Типи сайтів</h3>${c.types.map((t,i)=>`<div class="ed" data-g="types" data-id="${esc(t.id)}"><div class="erow">${fl('Назва','n',t.n)}${fl('Базова ціна, грн','b',t.b,'number')}${fl('Сторінок у ціні','p',t.p,'number')}</div>${fl('Опис','d',t.d)}${del.replace('%','types:'+i)}</div>`).join('')}<button class="btn ghost sm" data-add="types">+ Додати тип</button>
+ <h3 class="ad-h">Додаткові можливості</h3>${c.extras.map((t,i)=>`<div class="ed" data-g="extras" data-id="${esc(t.id)}"><div class="erow">${fl('Назва','n',t.n)}${fl('Ціна, грн','p',t.p,'number')}</div>${fl('Опис','d',t.d)}${del.replace('%','extras:'+i)}</div>`).join('')}<button class="btn ghost sm" data-add="extras">+ Додати функцію</button>
+ <h3 class="ad-h">Терміни виконання</h3>${c.speed.map((t,i)=>`<div class="ed" data-g="speed" data-id="${esc(t.id)}"><div class="erow">${fl('Назва','n',t.n)}${fl('Підпис','d',t.d)}${fl('Коефіцієнт ціни (1 = без націнки, 1.25 = +25%)','k',t.k,'number')}</div>${del.replace('%','speed:'+i)}</div>`).join('')}<button class="btn ghost sm" data-add="speed">+ Додати термін</button>
+ <div style="margin-top:26px"><button class="btn" id="sv">Зберегти калькулятор</button> <button class="btn ghost" id="rs">Скинути до стандартних</button> <span id="ms"></span></div>`;
+ V.onclick=e=>{const t=e.target,add=t.dataset.add,dl=t.dataset.del;
+  if(add){const d=rd(),id='n'+Date.now();d[add].push(add==='types'?{id,n:'Новий тип',b:10000,p:3,d:''}:add==='extras'?{id,n:'Нова функція',p:1000,d:''}:{id,n:'Новий термін',d:'',k:1});S.set('wc_calc',d);calc()}
+  if(dl){const[g,i]=dl.split(':'),d=rd();if(d[g].length>1){d[g].splice(+i,1);S.set('wc_calc',d);calc()}}};
+ $('#sv').onclick=()=>{S.set('wc_calc',rd());done()};
+ $('#rs').onclick=()=>{localStorage.removeItem('wc_calc');calc()}}
+
+function contacts(){const c={...DEF_CONTACTS,...data('contacts',DEF_CONTACTS)};
+ V.innerHTML=`<div class="note">Ці дані використовує плаваюча кнопка зв’язку на всіх сторінках і іконки в футері.</div><div class="ed">
+ ${fl('Телефон (для дзвінка)','phone',c.phone,'text','+380501234567')}
+ ${fl('Telegram — посилання','telegram',c.telegram,'text','https://t.me/ваш_нік')}
+ ${fl('Viber — посилання','viber',c.viber,'text','viber://chat?number=%2B380501234567')}
+ ${fl('WhatsApp — посилання','whatsapp',c.whatsapp,'text','https://wa.me/380501234567')}
+ ${fl('Instagram — посилання','instagram',c.instagram,'text','https://instagram.com/ваш_нік')}
+ ${fl('TikTok — посилання','tiktok',c.tiktok,'text','https://tiktok.com/@ваш_нік')}</div><button class="btn" id="sv">Зберегти контакти</button> <span id="ms"></span>`;
+ $('#sv').onclick=()=>{const o={};V.querySelectorAll('[data-k]').forEach(i=>o[i.dataset.k]=i.value.trim());S.set('wc_contacts',o);done()}}
+
+function publish(){
+ V.innerHTML=`<div class="note"><b>Важливо.</b> Зміни з адмінки зберігаються в цьому браузері. Щоб їх побачили всі відвідувачі, завантажте файл <b>settings.js</b> і замініть ним файл <b>assets/settings.js</b> у вашому репозиторії GitHub. Через хвилину сайт оновиться.</div>
+ <div class="ed"><h3>1. Завантажте файл налаштувань</h3><p>У ньому ціни, роботи, калькулятор і контакти.</p><div><button class="btn" id="dl">Завантажити settings.js</button></div></div>
+ <div class="ed"><h3>2. Замініть файл на GitHub</h3><p>Відкрийте репозиторій → папка assets → settings.js → Upload / Edit, вставте новий файл і натисніть Commit.</p></div>
+ <div class="ed"><h3>Скинути локальні зміни</h3><p>Після публікації можна очистити збережене в цьому браузері, щоб сайт брав дані з settings.js.</p><div><button class="btn ghost" id="rl">Скинути в цьому браузері</button> <span id="ms"></span></div></div>`;
+ $('#dl').onclick=()=>{const all={plans:data('plans',DEF_PLANS),works:data('works',DEF_WORKS),calc:data('calc',DEF_CALC),contacts:{...DEF_CONTACTS,...data('contacts',DEF_CONTACTS)}};
+  const t='window.SITE_SETTINGS='+JSON.stringify(all,null,1)+';\n',a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/javascript'}));a.download='settings.js';document.body.appendChild(a);a.click();a.remove()};
+ $('#rl').onclick=()=>{['plans','works','calc','contacts'].forEach(k=>localStorage.removeItem('wc_'+k));$('#ms').textContent='Готово ✓'}}
+show();
+</script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0A0821">
+<title>Зібрати свій сайт — VELTRIX</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<section class="ph"><div class="wrap"><h1>Зберіть сайт під свій бюджет</h1><p>Оберіть, що вам потрібно, і ціна порахується одразу. Не вистачає бюджету — натисніть «Підібрати під бюджет», і ми запропонуємо найкращий набір.</p></div></section>
+<section style="padding-top:30px"><div class="wrap bld"><div id="opts"></div>
+<aside class="sum" id="sum" aria-live="polite"><p>Орієнтовна вартість</p><div class="tot" id="tot">0 грн</div>
+<div class="meter" id="meter"><i></i></div><div class="mtxt" id="mtxt"></div>
+<ul id="lines"></ul>
+<button class="btn" id="order" data-open>Замовити консультацію</button>
+<button class="btn ghost" id="auto">Підібрати під бюджет</button>
+<p style="font-size:.8rem;margin-top:14px">Це орієнтовна ціна. Точну суму підтвердимо після консультації.</p></aside></div></section>
+<script src="assets/settings.js"></script>
+<script src="assets/app.js"></script>
+<script>
+const C=data('calc',DEF_CALC),TYPES=C.types,EXTRAS=C.extras,SPEED=C.speed,PAGE=+C.page||0,fmt=n=>Math.round(n).toLocaleString('uk-UA')+' грн';
+const t0=TYPES[Math.min(1,TYPES.length-1)],st={type:t0.id,pages:t0.p,extras:new Set(),speed:SPEED[0].id,budget:25000};
+const $=s=>document.querySelector(s),T=()=>TYPES.find(t=>t.id===st.type)||TYPES[0],SP=()=>SPEED.find(s=>s.id===st.speed)||SPEED[0];
+function calc(){const t=T(),ex=Math.max(0,st.pages-t.p),extras=EXTRAS.filter(e=>st.extras.has(e.id)),sub=t.b+ex*PAGE+extras.reduce((a,e)=>a+e.p,0),k=SP().k,total=Math.round(sub*k/100)*100;
+ return{t,ex,extras,sub,k,total}}
+function build(){
+ $('#opts').innerHTML=`
+ <div class="bud"><div class="rl"><div><h3>Ваш бюджет</h3><p style="font-size:.9rem">Рухайте повзунок — індикатор покаже, чи вистачає</p></div><b id="bv"></b></div><input type="range" id="bud" min="5000" max="120000" step="1000" aria-label="Бюджет"></div>
+ <div class="grp"><h3>1. Який сайт потрібен</h3><p>Від типу залежить базова ціна.</p><div class="opts">${TYPES.map(t=>`<label class="opt"><input type="radio" name="type" value="${t.id}"><div><b>${t.n}</b><small>${t.d}</small><em>від ${fmt(t.b)}</em></div></label>`).join('')}</div></div>
+ <div class="grp"><div class="rl"><h3>2. Скільки сторінок</h3><b id="pv"></b></div><p id="pn"></p><input type="range" id="pg" min="1" max="30" aria-label="Кількість сторінок"></div>
+ <div class="grp"><h3>3. Додаткові можливості</h3><p>Оберіть лише те, що справді потрібно.</p><div class="opts">${EXTRAS.map(e=>`<label class="opt"><input type="checkbox" value="${e.id}"><div><b>${e.n}</b><small>${e.d}</small><em>+ ${fmt(e.p)}</em></div></label>`).join('')}</div></div>
+ <div class="grp"><h3>4. Терміни</h3><p>Чим швидше, тим вища ціна.</p><div class="opts three">${SPEED.map(s=>`<label class="opt"><input type="radio" name="speed" value="${s.id}"><div><b>${s.n}</b><small>${s.d}</small></div></label>`).join('')}</div></div>`;
+ const o=$('#opts');
+ o.addEventListener('change',e=>{const i=e.target;
+  if(i.name==='type'){st.type=i.value;st.pages=Math.max(st.pages,T().p)}
+  else if(i.name==='speed')st.speed=i.value;
+  else if(i.type==='checkbox'){i.checked?st.extras.add(i.value):st.extras.delete(i.value)}
+  sync()});
+ $('#pg').oninput=e=>{st.pages=Math.max(+e.target.value,T().p);sync()};
+ $('#bud').oninput=e=>{st.budget=+e.target.value;sync()};
+ sync();
+}
+let shown=0,raf;
+function tween(to){cancelAnimationFrame(raf);const f=shown,t0=performance.now();(function s(t){const k=Math.min((t-t0)/500,1);shown=f+(to-f)*(1-Math.pow(1-k,3));$('#tot').textContent=fmt(shown);if(k<1)raf=requestAnimationFrame(s)})(t0)}
+function sync(){
+ const r=calc(),t=r.t;
+ document.querySelectorAll('input[name=type]').forEach(i=>i.checked=i.value===st.type);
+ document.querySelectorAll('input[name=speed]').forEach(i=>i.checked=i.value===st.speed);
+ document.querySelectorAll('#opts input[type=checkbox]').forEach(i=>i.checked=st.extras.has(i.value));
+ const pg=$('#pg');pg.value=st.pages;$('#pv').textContent=st.pages;
+ $('#pn').textContent=`У ціну входить ${t.p} стор. Кожна наступна — ${fmt(PAGE)}.`;
+ $('#bud').value=st.budget;$('#bv').textContent=fmt(st.budget);
+ tween(r.total);
+ const L=[[t.n,fmt(t.b)]];if(r.ex)L.push([`+${r.ex} стор. × ${fmt(PAGE)}`,fmt(r.ex*PAGE)]);
+ r.extras.forEach(e=>L.push([e.n,fmt(e.p)]));
+ if(r.k>1)L.push([`Терміновість +${Math.round((r.k-1)*100)}%`,fmt(r.total-r.sub)]);
+ $('#lines').innerHTML=L.map(([a,b])=>`<li><span>${esc(a)}</span><span>${b}</span></li>`).join('');
+ const pct=Math.min(r.total/st.budget*100,100),over=r.total>st.budget;
+ $('#meter').classList.toggle('over',over);$('#meter i').style.width=pct+'%';
+ const m=$('#mtxt');m.className='mtxt '+(over?'bad':'ok');
+ m.textContent=over?`Перевищення бюджету на ${fmt(r.total-st.budget)}`:`У межах бюджету, запас ${fmt(st.budget-r.total)}`;
+ const msg=`Хочу замовити: ${t.n}, ${st.pages} стор.`+(r.extras.length?`, додатково: ${r.extras.map(e=>e.n).join(', ')}`:'')+`. Терміни: ${SP().n}. Орієнтовна вартість: ${fmt(r.total)}. Мій бюджет: ${fmt(st.budget)}.`;
+ $('#order').dataset.msg=msg;
+}
+$('#order')?.addEventListener('click',e=>{const m=document.getElementById('mfm');if(m)m.value=e.currentTarget.dataset.msg;const r=calc();window.__calc={type:r.t.n,pages:st.pages,extras:r.extras.map(x=>x.n),speed:SP().n,total:r.total,budget:st.budget}});
+$('#auto').onclick=()=>{
+ const B=st.budget,asc=[...TYPES].sort((x,y)=>x.b-y.b),type=[...asc].reverse().find(t=>t.b<=B)||asc[0];
+ Object.assign(st,{type:type.id,pages:type.p,speed:SPEED[0].id});st.extras=new Set();
+ EXTRAS.forEach(e=>{st.extras.add(e.id);if(calc().total>B)st.extras.delete(e.id)});
+ sync();$('#sum').animate([{transform:'scale(1)'},{transform:'scale(1.03)'},{transform:'scale(1)'}],{duration:450});
+};
+build();
+</script>
+</body>
+</html>
