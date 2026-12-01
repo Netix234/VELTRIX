@@ -288,3 +288,5 @@ a.work{display:block}.visit{display:inline-block;margin-top:12px;color:var(--acc
 .ed input[type=number]{appearance:textfield}
 .ed h3,.ad-h{margin:26px 0 12px}
 .note{background:var(--lil);border:1px solid #3A3490;border-radius:16px;padding:16px 18px;font-size:.92rem;margin-bottom:18px}
+
+.logo img{height:30px;width:auto;display:block}

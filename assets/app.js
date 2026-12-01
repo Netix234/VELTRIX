@@ -58,7 +58,7 @@ function formHTML(id){return `
 function layout(){
  if(isAdmin)return;
  const nav=PAGES.map(([h,t])=>`<a class="l ${here===h?'on':''}" href="${h}">${t}</a>`).join('');
- document.body.insertAdjacentHTML('afterbegin',`<header><div class="wrap nav"><a class="logo" href="index.html"><i></i>${esc(CONFIG.BRAND)}</a>
+ document.body.insertAdjacentHTML('afterbegin',`<header><div class="wrap nav"><a class="logo" href="index.html"><img src="assets/logo-mark.png" alt="" width="55" height="30">${esc(CONFIG.BRAND)}</a>
  <nav class="links" id="links">${nav}<button class="btn sm" data-open>Замовити консультацію</button></nav>
  <button class="burger" id="burger" aria-label="Меню"><span></span><span></span></button></div></header>`);
  const s=data('contacts',DEF_CONTACTS),so=['telegram','instagram','tiktok'].map(k=>`<a href="${esc(safeHref(s[k]))}" target="_blank" rel="noopener" aria-label="${k}">${ICON[k]}</a>`).join('');

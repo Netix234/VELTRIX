@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /worker/
+
+Sitemap: https://netix234.github.io/VELTRIX/sitemap.xml
